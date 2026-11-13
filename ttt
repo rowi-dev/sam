@@ -9,3 +9,77 @@ This is not necessarily an area of improvement, as you already demonstrate very 
 Additional comments
 
 You are one of the most exceptional resources I have ever worked with. I have encountered only a few professionals with your level of expertise, ownership, and commitment. Please keep up the excellent work.
+
+
+
+
+
+sequenceDiagram
+    actor Client
+    participant Repo as ChargeCalculationRepository
+    participant Service as ChargeServiceImpl
+    participant Validator as ChargeRequestValidator
+    participant RuleEngine as RuleEngineService
+    participant RuleStore as RulesStoreService
+    participant ParamStore as ParameterStoreService
+    participant ProductStore as BillingProductStoreService
+    participant CalcFactory as ChargeCalculateFactory
+    participant Strategy as ChargeCalculationAbstract (impl)
+    participant FxGateway as FXRatesScaleGateway
+    participant Obs as ChargeObservabilityService
+    participant DB as PostgreSQL / Oracle
+
+    Client->>Repo: JSON:API calculate request
+    Repo->>Service: calculateCharges(request)
+
+    Service->>Validator: validate(request)
+    Validator-->>Service: ok / validation error
+
+    Service->>RuleEngine: resolve branch/system params
+    RuleEngine->>ParamStore: getBranchAndSystemParams(...)
+    ParamStore->>DB: SELECT params
+    Note right of DB: tables (typical)\n`SYSTEM_PARAMETER`, `BRANCH_PARAMETER`
+    DB-->>ParamStore: param rows
+    ParamStore-->>RuleEngine: params
+    RuleEngine-->>Service: resolved params
+
+    Service->>RuleEngine: evaluate staff/waiver eligibility
+    RuleEngine-->>Service: eligibility flags
+
+    alt Staff/waiver short-circuit
+        Service->>Obs: emit observability event
+        Service-->>Repo: waived/zero-charge response
+        Repo-->>Client: JSON:API response
+    else Standard calculation flow
+        Service->>RuleEngine: populate derived attributes
+        RuleEngine-->>Service: enriched context
+
+        Service->>RuleEngine: resolve rule + billing product
+        RuleEngine->>RuleStore: findApplicableRule(...)
+        RuleStore->>DB: SELECT rule metadata
+        Note right of DB: tables (typical)\n`RULES`, `RULE_CONDITION`, `RULE_ACTION`
+        DB-->>RuleStore: rule rows
+        RuleStore-->>RuleEngine: rule
+
+        RuleEngine->>ProductStore: findBillingProduct(...)
+        ProductStore->>DB: SELECT product config
+        Note right of DB: table (typical)\n`BILLING_PRODUCT`
+        DB-->>ProductStore: product row
+        ProductStore-->>RuleEngine: product
+        RuleEngine-->>Service: rule + product
+
+        Service->>CalcFactory: getCalculator(calculationMethod)
+        CalcFactory-->>Service: strategy bean
+        Service->>Strategy: compute(enrichedContext, rule, product)
+        Strategy-->>Service: base charge
+
+        opt FX conversion needed
+            Service->>FxGateway: getFxRateAndScale(...)
+            FxGateway-->>Service: fx rate + scale
+        end
+
+        Service->>Service: aggregate + round final amount
+        Service->>Obs: emit success/failure event
+        Service-->>Repo: charge response
+        Repo-->>Client: JSON:API response
+    end
