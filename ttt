@@ -1,3 +1,16 @@
+
+The table structures provided in the story represent the GBPS data model and are not intended to be an exact representation of our internal database schema.
+
+GBPS supports both retail and non-retail charges, and its database design accommodates a broader range of business requirements and advanced features. Since our service is specifically designed to support retail charge estimation, there is no requirement to replicate the GBPS table structures and constraints exactly.
+
+Our internal database schema is designed based on our service-specific requirements, including additional fields such as audit columns. We intentionally allow nullable fields where appropriate to provide greater flexibility in data ingestion and avoid unnecessary processing failures due to missing non-critical attributes in incoming GBPS data.
+
+However, we maintain consistent table and column naming with GBPS wherever applicable to simplify data mapping, reconciliation, troubleshooting, and root cause analysis in the event of failures or data discrepancies.
+
+Mandatory fields required for business processing should be validated at the application level. This approach reduces tight coupling with the GBPS data model while maintaining the necessary business-level data integrity, flexibility, and operational maintainability.
+
+
+
 What went well
 
 You have been extremely helpful and consistently focused on achieving the end goal. You readily support the team whenever needed and take ownership of your responsibilities. Your exceptional domain knowledge and ability to understand the project scope have been highly valuable. I am also impressed by your willingness to collaborate across teams and your ability to work effectively with different stakeholders.
